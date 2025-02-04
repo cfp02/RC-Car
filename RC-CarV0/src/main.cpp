@@ -1,18 +1,22 @@
 #include <Arduino.h>
 
-// put function declarations here:
-int myFunction(int, int);
+// Define the built-in LED pin
 
 void setup() {
-  // put your setup code here, to run once:
-  int result = myFunction(2, 3);
+  // Initialize the LED pin as an output
+  pinMode(LED_BUILTIN, OUTPUT);
+  
+  // Start Serial communication for debugging
+  // Serial.begin(115200);
+  // Serial.println("Xiao ESP32-S3 LED Blink Test");
 }
 
 void loop() {
-  // put your main code here, to run repeatedly:
-}
-
-// put function definitions here:
-int myFunction(int x, int y) {
-  return x + y;
+  // Turn LED on
+  digitalWrite(LED_BUILTIN, HIGH);
+  delay(1000);  // Wait for 1 second
+  
+  // Turn LED off
+  digitalWrite(LED_BUILTIN, LOW);
+  delay(1000);  // Wait for 1 second
 }
