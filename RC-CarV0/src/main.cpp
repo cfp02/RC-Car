@@ -234,35 +234,18 @@ bool discoverServices() {
                     x = constrain(x, -100, 100);
                     y = constrain(y, -100, 100);
                     
-                    // Convert joystick to motor speeds
-                    int leftSpeed = 0;
-                    int rightSpeed = 0;
+                    // X = left motor percentage, Y = right motor percentage
+                    // Both values are already constrained to -100 to 100
+                    int leftSpeed = x;
+                    int rightSpeed = y;
                     
-                    // Calculate motor speeds based on joystick position
-                    if (abs(x) < 10 && abs(y) < 10) {
-                        // Dead zone - stop motors
-                        leftSpeed = 0;
-                        rightSpeed = 0;
-                    } else {
-                        // Convert joystick to motor speeds
-                        // Y controls forward/backward
-                        int throttle = y;
-                        
-                        // X controls left/right steering
-                        int steering = x;
-                        
-                        // Calculate left and right motor speeds
-                        leftSpeed = throttle + steering;
-                        rightSpeed = throttle - steering;
-                        
-                        // Constrain to motor limits
-                        leftSpeed = constrain(leftSpeed, -255, 255);
-                        rightSpeed = constrain(rightSpeed, -255, 255);
-                    }
+                    // Convert percentage (-100 to 100) to motor speed (-255 to 255)
+                    leftSpeed = map(leftSpeed, -100, 100, -255, 255);
+                    rightSpeed = map(rightSpeed, -100, 100, -255, 255);
                     
                     // Apply motor speeds
                     motors_setspeed(leftSpeed, rightSpeed);
-                    LOG_INFO("Joystick X:%d Y:%d -> Motors L:%d R:%d", x, y, leftSpeed, rightSpeed);
+                    LOG_INFO("Left:%d%% Right:%d%% -> Motors L:%d R:%d", x, y, leftSpeed, rightSpeed);
                     
                 } catch (const std::exception& e) {
                     LOG_ERROR("Error parsing joystick data");
@@ -360,6 +343,9 @@ class MyClientCallbacks : public BLEClientCallbacks {
         
         // Reset connection timer since we're now connected
         connectionStartTime = millis();
+        
+        // Small delay to ensure state change is visible to main loop
+        delay(10);
         
         LOG_DEBUG("onConnect callback completed successfully");
     }
@@ -545,21 +531,30 @@ void handleBLEState() {
                 connectingStartTime = currentTime;
             }
             
+            // Check if we're actually connected (callback might have run but state didn't update)
+            if (pClient != nullptr && pClient->isConnected()) {
+                LOG_DEBUG("Client is connected but state wasn't updated - fixing");
+                bleState = BLE_CONNECTED;
+                connectionStartTime = millis(); // Reset timer
+                connectingStartTime = 0; // Reset for next time
+                break;
+            }
+            
             if (currentTime - lastConnectingDebug >= 1000) {
                 lastConnectingDebug = currentTime;
-                Serial.printf("Still in CONNECTING state, waiting for callback... (elapsed: %lu ms)\n", 
-                             currentTime - connectingStartTime);
+                LOG_DEBUG("Still in CONNECTING state, waiting for callback... (elapsed: %lu ms)", 
+                         currentTime - connectingStartTime);
             }
             
             // If we've been connecting for too long, something is wrong
-            if (currentTime - connectingStartTime >= 15000) { // 15 seconds
-                Serial.println("Connection callback timeout - checking if actually connected");
+            if (currentTime - connectingStartTime >= 5000) { // Reduced to 5 seconds
+                LOG_WARN("Connection callback timeout - checking if actually connected");
                 if (pClient != nullptr && pClient->isConnected()) {
-                    Serial.println("Client is actually connected - forcing state change");
+                    LOG_INFO("Client is actually connected - forcing state change");
                     bleState = BLE_CONNECTED; // Force the state change
                     connectionStartTime = millis(); // Reset timer
                 } else {
-                    Serial.println("Client is not connected - cleaning up");
+                    LOG_ERROR("Client is not connected - cleaning up");
                     cleanupBLEResources();
                     bleState = BLE_IDLE;
                 }
